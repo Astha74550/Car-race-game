@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c10" />
+  <meta name="description" content="NEON TRAFFIC DODGER — High-speed 4-lane synthwave HTML5 arcade racing game with coins, unlockable cars, and upgrades." />
+  <title>NEON TRAFFIC DODGER</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0c10'/%3E%3Cpath d='M22 14h20l6 14v22l-4 4H20l-4-4V28z' fill='%23092a33' stroke='%2300f3ff' stroke-width='3'/%3E%3Crect x='23' y='24' width='18' height='10' rx='3' fill='%2300f3ff' opacity='0.8'/%3E%3Ccircle cx='22' cy='50' r='3' fill='%2300f3ff'/%3E%3Ccircle cx='42' cy='50' r='3' fill='%2300f3ff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-viewport Highway Canvas -->
+    <canvas id="gameCanvas" aria-label="Neon Traffic Dodger Game Canvas"></canvas>
+
+    <!-- Subtle CRT scanline & vignette overlay (pointer-events: none) -->
+    <div class="atmosphere-overlay" aria-hidden="true"></div>
+
+    <!-- PLAYING HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-top-row">
+        <div class="hud-cluster">
+          <div class="hud-stat">
+            <span class="hud-label">SCORE</span>
+            <span id="hudScore" class="hud-value neon-cyan">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">BEST</span>
+            <span id="hudHighScore" class="hud-value neon-magenta">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">COINS</span>
+            <span class="coin-inline">
+              <span class="coin-dot" aria-hidden="true"></span>
+              <span id="hudCoins" class="hud-value neon-gold">0</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-center-cluster">
+          <div id="multiplierBadge" class="multiplier-badge">
+            <span class="hud-label">MULT</span>
+            <span id="hudMultiplier" class="multiplier-value">1×</span>
+          </div>
+          <div class="hud-stat hud-speed-stat">
+            <span class="hud-label">KM/H</span>
+            <span id="hudSpeed" class="hud-value neon-orange">160</span>
+          </div>
+          <div class="hud-stat hud-tier-stat">
+            <span class="hud-label">TIER</span>
+            <span id="hudLevel" class="hud-value neon-green">1</span>
+          </div>
+        </div>
+
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Mute / Unmute (M)">
+          <svg id="iconSoundOn" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <svg id="iconSoundOff" class="hidden" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Nitro / Fuel Meter + Shield Pips -->
+      <div class="fuel-bar-wrap">
+        <div class="fuel-bar-meta">
+          <span class="fuel-bar-title">NITRO FUEL</span>
+          <span id="hudShields" class="shield-pips hidden" aria-label="Shield charges"></span>
+          <span id="hudFuelText" class="fuel-bar-pct">100%</span>
+        </div>
+        <div class="fuel-track" role="progressbar" aria-label="Nitro fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="fuelProgress">
+          <div id="fuelFill" class="fuel-fill"></div>
+          <div class="fuel-segments" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Near-Miss Combo Toast -->
+      <div id="comboToast" class="combo-toast hidden" aria-live="polite"></div>
+    </header>
+
+    <!-- Floating audio toggle visible on Start / Game Over / Garage -->
+    <button id="muteBtnOverlay" class="icon-btn overlay-mute-btn" type="button" aria-label="Toggle sound" title="Mute / Unmute (M)">
+      <svg id="iconSoundOnOverlay" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <svg id="iconSoundOffOverlay" class="hidden" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <!-- START SCREEN -->
+    <section id="startScreen" class="overlay-screen" aria-label="Start screen">
+      <div class="panel-card start-card">
+        <div class="eyebrow">4-LANE SYNTHWAVE ARCADE</div>
+        <h1 class="game-title">
+          <span class="title-cyan">NEON</span>
+          <span class="title-white">TRAFFIC</span>
+          <span class="title-magenta">DODGER</span>
+        </h1>
+
+        <div class="status-pills">
+          <div id="startBestBadge" class="best-badge hidden">
+            BEST <span id="startHighScore">0</span>
+          </div>
+          <div class="coin-pill">
+            <span class="coin-dot" aria-hidden="true"></span>
+            <span id="startCoins">0</span>
+            <span class="coin-pill-label">COINS</span>
+          </div>
+        </div>
+
+        <div class="start-actions">
+          <button id="playBtn" class="cta-btn cta-cyan" type="button">
+            <span class="cta-glow" aria-hidden="true"></span>
+            PLAY
+          </button>
+          <button id="garageBtnStart" class="cta-btn cta-gold" type="button">
+            GARAGE
+          </button>
+        </div>
+
+        <div class="controls-guide" aria-label="Keyboard controls">
+          <div class="control-item">
+            <span class="kbd-group"><kbd>←</kbd><kbd>→</kbd></span>
+            <span class="control-text">or <kbd>A</kbd><kbd>D</kbd> Steer</span>
+          </div>
+          <div class="control-item">
+            <span class="kbd-group"><kbd class="kbd-wide">SPACE</kbd></span>
+            <span class="control-text">Nitro 2× Score &amp; Coins</span>
+          </div>
+          <div class="control-item">
+            <span class="kbd-group"><kbd>R</kbd></span>
+            <span class="control-text">Restart</span>
+          </div>
+          <div class="control-item">
+            <span class="kbd-group"><kbd>M</kbd></span>
+            <span class="control-text">Mute</span>
+          </div>
+        </div>
+
+        <div class="legend-row" aria-label="Game elements">
+          <span class="legend-chip chip-coin">● Coins = Unlock Cars</span>
+          <span class="legend-chip chip-fuel">● Orb = Fuel +50</span>
+          <span class="legend-chip chip-enemy">Close Dodge = Bonus!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME OVER SCREEN -->
+    <section id="gameOverScreen" class="overlay-screen hidden" aria-label="Game over screen">
+      <div class="panel-card gameover-card">
+        <div class="eyebrow eyebrow-danger">SYSTEM COLLISION</div>
+        <h2 class="gameover-title">GAME OVER</h2>
+
+        <div id="newRecordBanner" class="new-record-banner hidden">NEW HIGH SCORE</div>
+
+        <div class="score-grid">
+          <div class="score-box">
+            <span class="score-box-label">FINAL SCORE</span>
+            <span id="finalScore" class="score-box-value neon-cyan">0</span>
+          </div>
+          <div class="score-box">
+            <span class="score-box-label">HIGH SCORE</span>
+            <span id="finalHighScore" class="score-box-value neon-magenta">0</span>
+          </div>
+        </div>
+
+        <div class="run-coins-banner">
+          <span class="coin-dot" aria-hidden="true"></span>
+          <span>+<strong id="finalRunCoins">0</strong> COINS EARNED</span>
+        </div>
+
+        <div class="mini-stats">
+          <span>TIER <strong id="finalLevel" class="neon-orange">1</strong></span>
+          <span class="mini-divider" aria-hidden="true">•</span>
+          <span>ORBS <strong id="finalFuels" class="neon-green">0</strong></span>
+          <span class="mini-divider" aria-hidden="true">•</span>
+          <span>NEAR MISS <strong id="finalNearMisses" class="neon-cyan">0</strong></span>
+        </div>
+
+        <div class="start-actions">
+          <button id="restartBtn" class="cta-btn cta-magenta" type="button">
+            RESTART
+          </button>
+          <button id="garageBtnGameOver" class="cta-btn cta-gold" type="button">
+            GARAGE
+          </button>
+        </div>
+
+        <p class="restart-hint">Press <kbd>R</kbd> to race again</p>
+      </div>
+    </section>
+
+    <!-- GARAGE / SHOP MODAL -->
+    <section id="garageScreen" class="overlay-screen garage-overlay hidden" aria-label="Garage and Upgrade Shop">
+      <div class="panel-card garage-card">
+        <div class="garage-header">
+          <div>
+            <div class="eyebrow">NEON GARAGE</div>
+            <h2 class="garage-title">CUSTOMIZE</h2>
+          </div>
+          <div class="garage-header-right">
+            <div class="coin-pill">
+              <span class="coin-dot" aria-hidden="true"></span>
+              <span id="garageCoins">0</span>
+            </div>
+            <button id="garageCloseBtn" class="icon-btn" type="button" aria-label="Close garage">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="garage-tabs" role="tablist" aria-label="Garage sections">
+          <button id="tabCars" class="garage-tab active" role="tab" aria-selected="true" type="button">CARS</button>
+          <button id="tabUpgrades" class="garage-tab" role="tab" aria-selected="false" type="button">UPGRADES</button>
+        </div>
+
+        <div id="carsPanel" class="garage-panel" role="tabpanel">
+          <div id="carsGrid" class="cars-grid"></div>
+        </div>
+
+        <div id="upgradesPanel" class="garage-panel hidden" role="tabpanel">
+          <div id="upgradesGrid" class="upgrades-grid"></div>
+        </div>
+
+        <div id="garageFeedback" class="garage-feedback" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- MOBILE / TOUCH CONTROLS -->
+    <div id="touchControls" class="touch-controls hidden" aria-label="Touch controls">
+      <button id="btnLeft" class="touch-btn touch-steer" type="button" aria-label="Switch lane left">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+          <path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <button id="btnNitro" class="touch-btn touch-nitro" type="button" aria-label="Hold for Nitro Boost">
+        <span class="nitro-btn-label">NITRO</span>
+        <span class="nitro-btn-sub">2×</span>
+      </button>
+
+      <button id="btnRight" class="touch-btn touch-steer" type="button" aria-label="Switch lane right">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
